@@ -548,113 +548,37 @@
     @endif
     
     <!-- Hidden Audio Players for Show Sync -->
-    <audio id="show1Audio" preload="auto">
-        <source src="{{ asset($audioFile) }}" type="audio/mp4">
+    <!-- ⚠️ CRITICAL: autoplay="false" to prevent browser from auto-playing -->
+    <audio id="show1Audio" preload="none" muted autoplay="false">
+        <source src="{{ asset($audioFile) }}" type="audio/mpeg">
     </audio>
     
-    <audio id="show2Audio" preload="auto">
+    <audio id="show2Audio" preload="none" muted autoplay="false">
         <source src="{{ asset($audio2File) }}" type="audio/mpeg">
     </audio>
     
-    <audio id="show3Audio" preload="auto">
+    <audio id="show3Audio" preload="none" muted autoplay="false">
         <source src="{{ asset($audio3File) }}" type="audio/mpeg">
     </audio>
     
-    <audio id="show4Audio" preload="auto">
+    <audio id="show4Audio" preload="none" muted autoplay="false">
         <source src="{{ asset($audio4File) }}" type="audio/mpeg">
     </audio>
     
-    <audio id="show5Audio" preload="auto">
+    <audio id="show5Audio" preload="none" muted autoplay="false">
         <source src="{{ asset($audio5File) }}" type="audio/mpeg">
     </audio>
     
-    <audio id="show6Audio" preload="auto">
+    <audio id="show6Audio" preload="none" muted autoplay="false">
         <source src="{{ asset($audio6File) }}" type="audio/mpeg">
     </audio>
 
 </div>
 
-<!-- Load Simple Auto-Sequence Script -->
-<script src="{{ asset('js/SIMPLE_AUTO_SEQUENCE.js') }}"></script>
-
 <script>
     console.log('🚀 MONAS Control Script Loading...');
     
-    // ESP32 IP Address
-    const ESP32_IP = '192.168.43.51';
-    
-    // Direct ESP32 Control Functions (bypass Laravel/Livewire)
-    function directStartShow1() {
-        fetch(`http://${ESP32_IP}/start1`, { mode: 'no-cors' })
-            .then(() => {
-                // Trigger audio
-                window.dispatchEvent(new Event('show1-started'));
-                console.log('✅ Show 1 started directly');
-            })
-            .catch(err => console.error('Show 1 failed:', err));
-    }
-    
-    function directStartShow2() {
-        fetch(`http://${ESP32_IP}/start2`, { mode: 'no-cors' })
-            .then(() => {
-                window.dispatchEvent(new Event('show2-started'));
-                console.log('✅ Show 2 started directly');
-            })
-            .catch(err => console.error('Show 2 failed:', err));
-    }
-    
-    function directStartShow3() {
-        fetch(`http://${ESP32_IP}/start3`, { mode: 'no-cors' })
-            .then(() => {
-                window.dispatchEvent(new Event('show3-started'));
-                console.log('✅ Show 3 started directly');
-            })
-            .catch(err => console.error('Show 3 failed:', err));
-    }
-    
-    function directStartShow4() {
-        fetch(`http://${ESP32_IP}/start4`, { mode: 'no-cors' })
-            .then(() => {
-                window.dispatchEvent(new Event('show4-started'));
-                console.log('✅ Show 4 started directly');
-            })
-            .catch(err => console.error('Show 4 failed:', err));
-    }
-    
-    function directStartShow5() {
-        fetch(`http://${ESP32_IP}/start5`, { mode: 'no-cors' })
-            .then(() => {
-                window.dispatchEvent(new Event('show5-started'));
-                console.log('✅ Show 5 started directly');
-            })
-            .catch(err => console.error('Show 5 failed:', err));
-    }
-    
-    function directStartShow6() {
-        fetch(`http://${ESP32_IP}/start6`, { mode: 'no-cors' })
-            .then(() => {
-                window.dispatchEvent(new Event('show6-started'));
-                console.log('✅ Show 6 started directly');
-            })
-            .catch(err => console.error('Show 6 failed:', err));
-    }
-    
-    function directStopShow() {
-        fetch(`http://${ESP32_IP}/stop`, { mode: 'no-cors' })
-            .then(() => {
-                window.dispatchEvent(new Event('show-stopped'));
-                console.log('⏹️ Show stopped directly');
-            })
-            .catch(err => console.error('Stop failed:', err));
-    }
-    
-    // Update clock every second
-    setInterval(() => {
-        const now = new Date();
-        document.getElementById('currentTime').textContent = now.toLocaleTimeString('en-US', { hour12: false });
-    }, 1000);
-    
-    // Audio Players
+    // ⚠️ CRITICAL: Get audio elements FIRST and force stop IMMEDIATELY
     const show1Audio = document.getElementById('show1Audio');
     const show2Audio = document.getElementById('show2Audio');
     const show3Audio = document.getElementById('show3Audio');
@@ -662,496 +586,297 @@
     const show5Audio = document.getElementById('show5Audio');
     const show6Audio = document.getElementById('show6Audio');
     
-    // Track active timeouts
-    let audioTimeouts = [];
-    let currentlyPlayingAudio = null; // Track which audio is currently playing
-    
-    // Global function to stop ALL audio FORCEFULLY
-    function stopAllAudio() {
-        console.log('🛑 Stopping ALL audio FORCEFULLY...');
-        
-        // Force pause ALL audio elements
-        const allAudios = [show1Audio, show2Audio, show3Audio, show4Audio, show5Audio, show6Audio];
-        allAudios.forEach(audio => {
-            if (audio) {
-                audio.pause();
-                audio.currentTime = 0;
-                // Force load() to reset audio state
-                audio.load();
-            }
-        });
-        
-        // Clear timeouts
-        audioTimeouts.forEach(timeout => clearTimeout(timeout));
-        audioTimeouts = [];
-        
-        // Reset tracking
-        currentlyPlayingAudio = null;
-        
-        // Stop sync monitor
-        stopSyncMonitor();
-        
-        console.log('✅ All audio stopped and RESET');
-    }
-    
-    // ========================================
-    // 🔧 AUDIO ERROR DETECTION & SYNC FIX
-    // ========================================
-    // Prevent audio-choreography desync by detecting audio failures
-    
-    let syncMonitorInterval = null;
-    let currentPlayingShow = null;
-    
-    // Clear all audio timeouts
-    function clearAudioTimeouts() {
-        audioTimeouts.forEach(timeout => clearTimeout(timeout));
-        audioTimeouts = [];
-        console.log('🧹 All audio timeouts cleared');
-    }
-    
-    function setupAudioErrorHandlers() {
-        const audioElements = [
-            { elem: show1Audio, name: 'Show 1', duration: 191 },
-            { elem: show2Audio, name: 'Show 2', duration: 189 },
-            { elem: show3Audio, name: 'Show 3', duration: 165 },
-            { elem: show4Audio, name: 'Show 4', duration: 178 },
-            { elem: show5Audio, name: 'Show 5', duration: 169 },
-            { elem: show6Audio, name: 'Show 6', duration: 192 }
-        ];
-        
-        audioElements.forEach(({ elem, name, duration }) => {
-            // 1. AUDIO ERROR (file not found, codec error, etc)
-            elem.addEventListener('error', (e) => {
-                console.error(`❌ ${name} audio error:`, elem.error);
-                directStopShow(); // Stop ESP32 to prevent desync
-                alert(`⚠️ ${name} audio gagal dimuat!\nChoreography dihentikan untuk mencegah desync.`);
-            });
-            
-            // 2. AUDIO PAUSED UNEXPECTEDLY (tab lost focus, autoplay blocked)
-            elem.addEventListener('pause', (e) => {
-                // Only trigger if audio was playing and NOT ended naturally
-                if (!elem.ended && elem.currentTime > 0 && elem.currentTime < elem.duration - 1) {
-                    console.warn(`⚠️ ${name} paused unexpectedly at ${elem.currentTime.toFixed(1)}s`);
-                    
-                    // Try to resume automatically
-                    setTimeout(() => {
-                        elem.play().catch(() => {
-                            console.error(`❌ Failed to resume ${name}, stopping ESP32`);
-                            directStopShow();
-                            alert(`⚠️ ${name} audio berhenti!\nChoreography dihentikan.`);
-                        });
-                    }, 100);
-                }
-            });
-            
-            // 3. AUDIO STALLED (network buffering)
-            elem.addEventListener('stalled', (e) => {
-                console.warn(`⚠️ ${name} audio stalled (buffering issues)`);
-            });
-            
-            // 4. AUDIO ENDED NATURALLY
-            elem.addEventListener('ended', (e) => {
-                console.log(`✅ ${name} audio finished naturally`);
-                // ⚠️ REMOVED AUTO-STOP: Let timeout handle it instead
-                // Auto-stop can cause premature ending if audio has issues
-                // The setTimeout timeout will handle stopping at correct time
-                console.log(`ℹ️ ${name} ended event detected, but timeout will handle stop`);
-            });
-            
-            // 5. AUDIO PLAYBACK STARTED
-            elem.addEventListener('playing', (e) => {
-                console.log(`▶️ ${name} audio playing at ${elem.currentTime.toFixed(1)}s`);
-            });
-        });
-    }
-    
-    // Start sync monitoring (checks every 2 seconds)
-    function startSyncMonitor(showNumber, audioDuration) {
-        stopSyncMonitor(); // Clear previous monitor
-        currentPlayingShow = showNumber;
-        
-        console.log(`🔄 Sync monitor started for Show ${showNumber} (${audioDuration}s)`);
-        
-        syncMonitorInterval = setInterval(() => {
-            const audioElems = [show1Audio, show2Audio, show3Audio, show4Audio];
-            const currentAudio = audioElems[showNumber - 1];
-            
-            if (!currentAudio) return;
-            
-            // Check if audio stopped unexpectedly
-            if (currentAudio.paused && !currentAudio.ended && currentAudio.currentTime > 0) {
-                console.error(`❌ DESYNC DETECTED: Audio paused but ESP32 may still be running`);
-                directStopShow();
-                stopSyncMonitor();
-                return;
-            }
-            
-            // Check if audio has error
-            if (currentAudio.error) {
-                console.error(`❌ DESYNC DETECTED: Audio error occurred`);
-                directStopShow();
-                stopSyncMonitor();
-                return;
-            }
-            
-            // Log current state (every 10s)
-            if (Math.floor(currentAudio.currentTime) % 10 === 0) {
-                console.log(`⏱️ Show ${showNumber} @ ${currentAudio.currentTime.toFixed(1)}s / ${audioDuration}s`);
-            }
-        }, 2000); // Check every 2 seconds
-    }
-    
-    function stopSyncMonitor() {
-        if (syncMonitorInterval) {
-            clearInterval(syncMonitorInterval);
-            syncMonitorInterval = null;
-            currentPlayingShow = null;
-            console.log(`⏹️ Sync monitor stopped`);
+    // FORCE STOP ALL AUDIO IMMEDIATELY (before anything else!)
+    console.log('🔧 EMERGENCY: Force stopping all audio IMMEDIATELY...');
+    const allAudios = [show1Audio, show2Audio, show3Audio, show4Audio, show5Audio, show6Audio];
+    allAudios.forEach((audio, index) => {
+        if (audio) {
+            audio.pause();
+            audio.currentTime = 0;
+            audio.muted = true; // Keep muted until user clicks
+            audio.load(); // Force reload to reset state
+            console.log(`  ✅ Emergency stopped show${index + 1}Audio`);
         }
-    }
+    });
+    console.log('✅ All audio emergency stopped!');
     
-    // Setup error handlers on page load
-    setupAudioErrorHandlers();
-    console.log('✅ Audio error handlers installed');
+    // ESP32 IP Address - ACCESS POINT MODE
+    // ESP32 creates WiFi "ESP32-AirMancur" (password: monas2024)
+    // ✅ LARAVEL PROXY SOLUTION - Bypass CORS by using Laravel as intermediary
+    // Browser → Laravel (localhost:8000) → ESP32 (192.168.4.1)
+    // This avoids CORS issues because Laravel server makes the request, not the browser!
     
-    // ⭐ ULTIMATE PROTECTION: Monitor all audio elements every 500ms
-    setInterval(() => {
-        const allAudios = [
-            { elem: show1Audio, name: 'Show 1' },
-            { elem: show2Audio, name: 'Show 2' },
-            { elem: show3Audio, name: 'Show 3' },
-            { elem: show4Audio, name: 'Show 4' },
-            { elem: show5Audio, name: 'Show 5' },
-            { elem: show6Audio, name: 'Show 6' }
-        ];
-        
-        const playing = allAudios.filter(a => !a.elem.paused && a.elem.currentTime > 0);
-        
-        if (playing.length > 1) {
-            console.error(`❌ MULTIPLE AUDIO DETECTED! Playing: ${playing.map(p => p.name).join(', ')}`);
-            console.error('🛑 FORCE STOPPING ALL EXCEPT LAST ONE...');
-            
-            // Keep only the last one that started
-            const keepAudio = playing[playing.length - 1];
-            playing.forEach((p, idx) => {
-                if (idx < playing.length - 1) {
-                    p.elem.pause();
-                    p.elem.currentTime = 0;
-                    p.elem.load();
-                    console.log(`⏹️ Force stopped: ${p.name}`);
+    // Show Control Functions (via Laravel Proxy)
+    function directStartShow1() {
+        console.log('🚀 Starting Show 1 via Laravel proxy...');
+        fetch('/api/esp32/start1')
+            .then(response => response.json())
+            .then(data => {
+                if (data.success) {
+                    // Trigger audio
+                    window.dispatchEvent(new Event('show1-started'));
+                    console.log('✅ Show 1 started successfully');
+                } else {
+                    console.error('❌ Show 1 failed:', data.message);
+                    alert('⚠️ Show 1 gagal: ' + data.message);
                 }
+            })
+            .catch(err => {
+                console.error('❌ Show 1 failed:', err);
+                alert('⚠️ Koneksi ke ESP32 gagal! Pastikan:\n1. Laptop terhubung ke WiFi "ESP32-AirMancur"\n2. ESP32 sudah menyala\n3. Laravel server running (php artisan serve)');
             });
-            
-            console.log(`✅ Keeping only: ${keepAudio.name}`);
-        }
-    }, 500); // Check every 500ms
-    
-    console.log('✅ Audio duplicate monitor active (checks every 500ms)');
-    
-    // ========================================
-    // END AUDIO ERROR DETECTION
-    // ========================================
-    
-    // Unlock audio on first user interaction
-    document.addEventListener('click', function unlockAudio() {
-        show1Audio.play().then(() => show1Audio.pause()).catch(() => {});
-        show2Audio.play().then(() => show2Audio.pause()).catch(() => {});
-        show3Audio.play().then(() => show3Audio.pause()).catch(() => {});
-        show4Audio.play().then(() => show4Audio.pause()).catch(() => {});
-        show5Audio.play().then(() => show5Audio.pause()).catch(() => {});
-        show6Audio.play().then(() => show6Audio.pause()).catch(() => {});
-        document.removeEventListener('click', unlockAudio);
-    }, { once: true });
-    
-    // ========================================
-    // 🎵 SHOW EVENT HANDLERS (SINGLE EXECUTION)
-    // ========================================
-    
-    let show1Handler, show2Handler, show3Handler, show4Handler, show5Handler, show6Handler;
-    let isHandlingEvent = false; // Prevent duplicate execution
-    
-    // Remove old handlers if they exist
-    function cleanupShowHandlers() {
-        if (show1Handler) window.removeEventListener('show1-started', show1Handler);
-        if (show2Handler) window.removeEventListener('show2-started', show2Handler);
-        if (show3Handler) window.removeEventListener('show3-started', show3Handler);
-        if (show4Handler) window.removeEventListener('show4-started', show4Handler);
-        if (show5Handler) window.removeEventListener('show5-started', show5Handler);
-        if (show6Handler) window.removeEventListener('show6-started', show6Handler);
     }
     
-    // Show 1 Handler
-    show1Handler = function(event) {
-        if (isHandlingEvent) {
-            console.warn('⚠️ Already handling event, skipping duplicate');
+    function directStartShow2() {
+        console.log('🚀 Starting Show 2 via Laravel proxy...');
+        fetch('/api/esp32/start2')
+            .then(response => response.json())
+            .then(data => {
+                if (data.success) {
+                    window.dispatchEvent(new Event('show2-started'));
+                    console.log('✅ Show 2 started successfully');
+                } else {
+                    console.error('❌ Show 2 failed:', data.message);
+                    alert('⚠️ Show 2 gagal: ' + data.message);
+                }
+            })
+            .catch(err => {
+                console.error('❌ Show 2 failed:', err);
+                alert('⚠️ Koneksi ke ESP32 gagal!');
+            });
+    }
+    
+    function directStartShow3() {
+        console.log('🚀 Starting Show 3 via Laravel proxy...');
+        fetch('/api/esp32/start3')
+            .then(response => response.json())
+            .then(data => {
+                if (data.success) {
+                    window.dispatchEvent(new Event('show3-started'));
+                    console.log('✅ Show 3 started successfully');
+                } else {
+                    console.error('❌ Show 3 failed:', data.message);
+                    alert('⚠️ Show 3 gagal: ' + data.message);
+                }
+            })
+            .catch(err => {
+                console.error('❌ Show 3 failed:', err);
+                alert('⚠️ Koneksi ke ESP32 gagal!');
+            });
+    }
+    
+    function directStartShow4() {
+        console.log('🚀 Starting Show 4 via Laravel proxy...');
+        fetch('/api/esp32/start4')
+            .then(response => response.json())
+            .then(data => {
+                if (data.success) {
+                    window.dispatchEvent(new Event('show4-started'));
+                    console.log('✅ Show 4 started successfully');
+                } else {
+                    console.error('❌ Show 4 failed:', data.message);
+                    alert('⚠️ Show 4 gagal: ' + data.message);
+                }
+            })
+            .catch(err => {
+                console.error('❌ Show 4 failed:', err);
+                alert('⚠️ Koneksi ke ESP32 gagal!');
+            });
+    }
+    
+    function directStartShow5() {
+        console.log('🚀 Starting Show 5 via Laravel proxy...');
+        fetch('/api/esp32/start5')
+            .then(response => response.json())
+            .then(data => {
+                if (data.success) {
+                    window.dispatchEvent(new Event('show5-started'));
+                    console.log('✅ Show 5 started successfully');
+                } else {
+                    console.error('❌ Show 5 failed:', data.message);
+                    alert('⚠️ Show 5 gagal: ' + data.message);
+                }
+            })
+            .catch(err => {
+                console.error('❌ Show 5 failed:', err);
+                alert('⚠️ Koneksi ke ESP32 gagal!');
+            });
+    }
+    
+    function directStartShow6() {
+        console.log('🚀 Starting Show 6 via Laravel proxy...');
+        fetch('/api/esp32/start6')
+            .then(response => response.json())
+            .then(data => {
+                if (data.success) {
+                    window.dispatchEvent(new Event('show6-started'));
+                    console.log('✅ Show 6 started successfully');
+                } else {
+                    console.error('❌ Show 6 failed:', data.message);
+                    alert('⚠️ Show 6 gagal: ' + data.message);
+                }
+            })
+            .catch(err => {
+                console.error('❌ Show 6 failed:', err);
+                alert('⚠️ Koneksi ke ESP32 gagal!');
+            });
+    }
+    
+    function directStopShow() {
+        console.log('🛑 Stopping show via Laravel proxy...');
+        fetch('/api/esp32/stop')
+            .then(response => response.json())
+            .then(data => {
+                if (data.success) {
+                    window.dispatchEvent(new Event('show-stopped'));
+                    console.log('⏹️ Show stopped successfully');
+                } else {
+                    console.error('❌ Stop failed:', data.message);
+                }
+            })
+            .catch(err => {
+                console.error('❌ Stop failed:', err);
+                alert('⚠️ Koneksi ke ESP32 gagal!');
+            });
+    }
+    
+    // ========================================
+    // 🎬 AUTO-SEQUENCE FUNCTION (via Laravel Proxy)
+    // ========================================
+    
+    let autoSequenceRunning = false;
+    let currentSequenceShow = 0;
+    const sequenceShows = [
+        { name: 'Show 1', duration: 191000, startFunc: () => directStartShow1() },
+        { name: 'Show 2', duration: 189000, startFunc: () => directStartShow2() },
+        { name: 'Show 3', duration: 165000, startFunc: () => directStartShow3() },
+        { name: 'Show 4', duration: 178000, startFunc: () => directStartShow4() },
+        { name: 'Show 5', duration: 169000, startFunc: () => directStartShow5() },
+        { name: 'Show 6', duration: 192000, startFunc: () => directStartShow6() }
+    ];
+    const pauseBetweenShows = 3000; // 3 seconds
+    
+    function startAutoSequence() {
+        if (autoSequenceRunning) {
+            alert('⚠️ Auto-Sequence sedang berjalan!');
             return;
         }
-        isHandlingEvent = true;
         
-        console.log('🎵 Show 1 event received');
+        console.log('🎬 Starting Auto-Sequence (6 shows with 3s pause)');
+        autoSequenceRunning = true;
+        currentSequenceShow = 0;
         
-        // FORCE stop ALL audio first
-        stopAllAudio();
-        clearAudioTimeouts();
+        const sequenceBtn = document.getElementById('autoSequenceBtn');
+        const sequenceText = document.getElementById('sequenceButtonText');
+        const sequenceStatus = document.getElementById('sequenceStatus');
         
-        // Small delay to ensure clean state
+        if (sequenceBtn) sequenceBtn.disabled = true;
+        if (sequenceText) sequenceText.textContent = 'AUTO SEQUENCE RUNNING...';
+        if (sequenceStatus) sequenceStatus.textContent = 'Starting...';
+        
+        playSequenceShow();
+    }
+    
+    function playSequenceShow() {
+        if (!autoSequenceRunning) {
+            console.log('⏹️ Auto-Sequence stopped');
+            return;
+        }
+        
+        if (currentSequenceShow >= sequenceShows.length) {
+            console.log('✅ Auto-Sequence COMPLETE!');
+            autoSequenceRunning = false;
+            currentSequenceShow = 0;
+            
+            const sequenceBtn = document.getElementById('autoSequenceBtn');
+            const sequenceText = document.getElementById('sequenceButtonText');
+            const sequenceStatus = document.getElementById('sequenceStatus');
+            
+            if (sequenceBtn) sequenceBtn.disabled = false;
+            if (sequenceText) sequenceText.textContent = 'START AUTO SEQUENCE';
+            if (sequenceStatus) sequenceStatus.textContent = '✅ Sequence Complete!';
+            
+            directStopShow(); // Final stop
+            return;
+        }
+        
+        const show = sequenceShows[currentSequenceShow];
+        console.log(`🎬 Playing ${show.name} (${currentSequenceShow + 1}/6)`);
+        
+        const sequenceStatus = document.getElementById('sequenceStatus');
+        if (sequenceStatus) {
+            sequenceStatus.textContent = `Playing ${show.name} (${currentSequenceShow + 1}/6)`;
+        }
+        
+        // Start the show
+        show.startFunc();
+        
+        // Wait for show duration
         setTimeout(() => {
-            // Check if still safe to play
-            if (currentlyPlayingAudio && currentlyPlayingAudio !== show1Audio) {
-                console.warn('⚠️ Another audio is playing, force stopping it');
-                stopAllAudio();
+            if (!autoSequenceRunning) return;
+            
+            console.log(`⏸️ ${show.name} finished, pausing 3s...`);
+            
+            if (sequenceStatus) {
+                sequenceStatus.textContent = 'Pausing (3s)...';
             }
             
-            // Set as current
-            currentlyPlayingAudio = show1Audio;
+            // Stop current show
+            directStopShow();
             
-            // Now play Show 1
-            show1Audio.currentTime = 0;
-            show1Audio.play().catch(err => {
-                console.error('❌ Show 1 audio play failed:', err);
-                alert('⚠️ Show 1 audio gagal dimainkan! Pastikan file audio ada.');
+            // Wait pause duration, then next show
+            setTimeout(() => {
+                if (!autoSequenceRunning) return;
+                
+                currentSequenceShow++;
+                playSequenceShow();
+            }, pauseBetweenShows);
+            
+        }, show.duration);
+    }
+    
+    console.log('✅ Auto-Sequence function registered (via Laravel Proxy)');
+    
+    // ========================================
+    // END AUTO-SEQUENCE
+    // ========================================
+    
+    // Update clock every second
+    setInterval(() => {
+        const now = new Date();
+        document.getElementById('currentTime').textContent = now.toLocaleTimeString('en-US', { hour12: false });
+    }, 1000);
+    
+    // ⚠️ REMOVED: Audio Players already declared at top of script
+    
+    // ⚠️ OLD forceStopAllAudioOnLoad function - REMOVED (now done at top)
+    
+    // Satu pemutar sederhana: hanya lagu dari show yang dipilih yang boleh jalan
+    function stopAllAudio() {
+        allAudios.forEach(audio => {
+            audio.pause();
+            audio.currentTime = 0;
+        });
+    }
+
+    allAudios.forEach((audio, index) => {
+        const n = index + 1;
+
+        window.addEventListener(`show${n}-started`, () => {
+            stopAllAudio();
+            audio.muted = false;
+            audio.play().catch(err => {
+                // AbortError = sengaja dihentikan karena pindah show atau stop
+                if (err.name === 'AbortError') return;
+                console.error(`Show ${n} audio gagal:`, err);
+                alert(`Show ${n} audio gagal dimainkan: ${err.message}`);
                 directStopShow();
             });
-            
-            // Start sync monitor
-            startSyncMonitor(1, 191);
-            
-            // Auto-stop after 3:11 (191 seconds) - Track timeout
-            const timeout = setTimeout(() => {
-                show1Audio.pause();
-                show1Audio.currentTime = 0;
-                show1Audio.load();
-                currentlyPlayingAudio = null;
-                stopSyncMonitor();
-            }, 191000);
-            audioTimeouts.push(timeout);
-            
-            // Reset flag after 100ms
-            setTimeout(() => { isHandlingEvent = false; }, 100);
-        }, 50); // 50ms delay for clean state
-    };
-    
-    // Show 2 Handler
-    show2Handler = function(event) {
-        if (isHandlingEvent) {
-            console.warn('⚠️ Already handling event, skipping duplicate');
-            return;
-        }
-        isHandlingEvent = true;
-        
-        console.log('🎵 Show 2 event received');
-        
-        // Stop ALL audio first
-        stopAllAudio();
-        clearAudioTimeouts();
-        
-        // Now play Show 2
-        show2Audio.currentTime = 0;
-        show2Audio.play().catch(err => {
-            console.error('❌ Show 2 audio play failed:', err);
-            alert('⚠️ Show 2 audio gagal dimainkan! Pastikan file audio ada.');
-            directStopShow();
         });
-        
-        // Start sync monitor
-        startSyncMonitor(2, 189);
-        
-        // Auto-stop after 3:09 (189 seconds) - Track timeout
-        const timeout = setTimeout(() => {
-            show2Audio.pause();
-            show2Audio.currentTime = 0;
-            stopSyncMonitor();
-        }, 189000);
-        audioTimeouts.push(timeout);
-        
-        // Reset flag after 100ms
-        setTimeout(() => { isHandlingEvent = false; }, 100);
-    };
-    
-    // Show 3 Handler
-    show3Handler = function(event) {
-        if (isHandlingEvent) {
-            console.warn('⚠️ Already handling event, skipping duplicate');
-            return;
-        }
-        isHandlingEvent = true;
-        
-        console.log('🎵 Show 3 event received');
-        
-        // Stop ALL audio first
-        stopAllAudio();
-        clearAudioTimeouts();
-        
-        // Now play Show 3
-        show3Audio.currentTime = 0;
-        show3Audio.play().catch(err => {
-            console.error('❌ Show 3 audio play failed:', err);
-            alert('⚠️ Show 3 audio gagal dimainkan! Pastikan file audio ada.');
-            directStopShow();
-        });
-        
-        // Start sync monitor
-        startSyncMonitor(3, 165);
-        
-        // Auto-stop after 2:45 (165 seconds) - Track timeout
-        const timeout = setTimeout(() => {
-            show3Audio.pause();
-            show3Audio.currentTime = 0;
-            stopSyncMonitor();
-        }, 165000);
-        audioTimeouts.push(timeout);
-        
-        // Reset flag after 100ms
-        setTimeout(() => { isHandlingEvent = false; }, 100);
-    };
-    
-    // Show 4 Handler
-    show4Handler = function(event) {
-        if (isHandlingEvent) {
-            console.warn('⚠️ Already handling event, skipping duplicate');
-            return;
-        }
-        isHandlingEvent = true;
-        
-        console.log('🎵 Show 4 event received');
-        
-        // Stop ALL audio first
-        stopAllAudio();
-        clearAudioTimeouts();
-        
-        // Now play Show 4
-        show4Audio.currentTime = 0;
-        show4Audio.play().catch(err => {
-            console.error('❌ Show 4 audio play failed:', err);
-            alert('⚠️ Show 4 audio gagal dimainkan! Pastikan file audio ada.');
-            directStopShow();
-        });
-        
-        // Start sync monitor
-        startSyncMonitor(4, 178);
-        
-        // Auto-stop after 2:58 (178 seconds) - Track timeout
-        const timeout = setTimeout(() => {
-            show4Audio.pause();
-            show4Audio.currentTime = 0;
-            stopSyncMonitor();
-        }, 178000);
-        audioTimeouts.push(timeout);
-        
-        // Reset flag after 100ms
-        setTimeout(() => { isHandlingEvent = false; }, 100);
-    };
-    
-    // Show 5 Handler (KERONCONG KEMAYORAN - 2:49)
-    show5Handler = function(event) {
-        if (isHandlingEvent) {
-            console.warn('⚠️ Already handling event, skipping duplicate');
-            return;
-        }
-        isHandlingEvent = true;
-        
-        console.log('🎵 Show 5 event received');
-        
-        // Stop ALL audio first
-        stopAllAudio();
-        clearAudioTimeouts();
-        
-        // Now play Show 5
-        show5Audio.currentTime = 0;
-        show5Audio.play().catch(err => {
-            console.error('❌ Show 5 audio play failed:', err);
-            alert('⚠️ Show 5 audio gagal dimainkan! Pastikan file audio ada.');
-            directStopShow();
-        });
-        
-        // Start sync monitor
-        startSyncMonitor(5, 169);
-        
-        // Auto-stop after 2:49 (169 seconds) - Track timeout
-        const timeout = setTimeout(() => {
-            show5Audio.pause();
-            show5Audio.currentTime = 0;
-            stopSyncMonitor();
-        }, 169000);
-        audioTimeouts.push(timeout);
-        
-        // Reset flag after 100ms
-        setTimeout(() => { isHandlingEvent = false; }, 100);
-    };
-    
-    // Show 6 Handler (JANGER BALI - 3:12)
-    show6Handler = function(event) {
-        if (isHandlingEvent) {
-            console.warn('⚠️ Already handling event, skipping duplicate');
-            return;
-        }
-        isHandlingEvent = true;
-        
-        console.log('🎵 Show 6 event received');
-        
-        // Stop ALL audio first
-        stopAllAudio();
-        clearAudioTimeouts();
-        
-        // Now play Show 6
-        show6Audio.currentTime = 0;
-        show6Audio.play().catch(err => {
-            console.error('❌ Show 6 audio play failed:', err);
-            alert('⚠️ Show 6 audio gagal dimainkan! Pastikan file audio ada.');
-            directStopShow();
-        });
-        
-        // Start sync monitor
-        startSyncMonitor(6, 192);
-        
-        // Auto-stop after 3:12 (192 seconds) - Track timeout
-        const timeout = setTimeout(() => {
-            show6Audio.pause();
-            show6Audio.currentTime = 0;
-            stopSyncMonitor();
-        }, 192000);
-        audioTimeouts.push(timeout);
-        
-        // Reset flag after 100ms
-        setTimeout(() => { isHandlingEvent = false; }, 100);
-    };
-    
-    // Cleanup old handlers and register new ones
-    cleanupShowHandlers();
-    window.addEventListener('show1-started', show1Handler);
-    window.addEventListener('show2-started', show2Handler);
-    window.addEventListener('show3-started', show3Handler);
-    window.addEventListener('show4-started', show4Handler);
-    window.addEventListener('show5-started', show5Handler);
-    window.addEventListener('show6-started', show6Handler);
-    
-    console.log('✅ Show handlers registered for all 6 shows (single instance with duplicate protection)');
-    
-    // Listen for stop event
-    window.addEventListener('show-stopped', event => {
-        show1Audio.pause();
-        show1Audio.currentTime = 0;
-        show2Audio.pause();
-        show2Audio.currentTime = 0;
-        show3Audio.pause();
-        show3Audio.currentTime = 0;
-        show4Audio.pause();
-        show4Audio.currentTime = 0;
-        show5Audio.pause();
-        show5Audio.currentTime = 0;
-        show6Audio.pause();
-        show6Audio.currentTime = 0;
-        stopSyncMonitor();
+
+        audio.addEventListener('playing', () => console.log(`Show ${n} audio playing`));
     });
-    
-    console.log('✅ MONAS Control Script Loaded Successfully!');
-    console.log('📌 Functions available:', {
-        directStartShow1: typeof directStartShow1,
-        directStartShow2: typeof directStartShow2,
-        directStartShow3: typeof directStartShow3,
-        directStartShow4: typeof directStartShow4,
-        directStopShow: typeof directStopShow,
-        stopAllAudio: typeof stopAllAudio
-    });
+
+    window.addEventListener('show-stopped', stopAllAudio);
 </script>
 

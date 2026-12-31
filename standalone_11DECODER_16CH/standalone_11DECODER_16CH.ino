@@ -1,18 +1,20 @@
 /*
  * ========================================
- * POMPA 11 DECODER - CUSTOM CHOREOGRAPHY
+ * POMPA 11 DECODER - ACCESS POINT MODE
  * ========================================
  * Hardware: 
  *   - ALL 11 Decoders: 16 channels each
  *   - TOTAL: 176 channels (11 × 16)
  * 
- * Show 1: Custom Pattern (3:03 / 183s)`
- * Pattern: Decoder 10-11 highlight + random mix
+ * WiFi Mode: ACCESS POINT (ESP32 as WiFi Hotspot)
+ * - SSID: ESP32-AirMancur
+ * - Password: monas2024
+ * - IP: 192.168.4.1 (FIXED - never changes!)
+ * 
+ * Connect laptop to "ESP32-AirMancur" WiFi
+ * Then open: http://192.168.4.1
  * 
  * RELAY SAFETY: 2-10 second intervals (NO rapid switching!)
- * 
- * WiFi: zakkal/zakkal0306
- * ESP32 IP: 192.168.43.51 (DHCP)
  */
 
 #include <esp_dmx.h>
@@ -26,11 +28,12 @@ struct ShowStep {
   byte channels[176];  // 176 channels: 11 decoders × 16 channels
 };
 
-// ===== WiFi CONFIGURATION =====
-#define WIFI_SSID "zakkal"
-#define WIFI_PASSWORD "zakkal0306"
-const char* AP_SSID = "zakkal";
-const char* AP_PASSWORD = "zakkal0306";
+// ===== WiFi CONFIGURATION - ACCESS POINT MODE =====
+// ESP32 creates its own WiFi network (hotspot)
+// Laptop connects directly to ESP32 - NO router/phone needed!
+const char* AP_SSID = "ESP32-AirMancur";       // WiFi name
+const char* AP_PASSWORD = "monas2024";         // WiFi password (min 8 chars)
+// IP will be: 192.168.4.1 (FIXED - never changes!)
 
 
 // ===== PIN CONFIGURATION =====
@@ -561,25 +564,70 @@ void setup() {
     Serial.println("⚠️ DFPlayer optional");
   }
   
-  // WiFi
-  Serial.println("📶 WiFi...");
-  WiFi.mode(WIFI_STA);
-  WiFi.begin(WIFI_SSID, WIFI_PASSWORD);
-  int att=0;
-  while (WiFi.status() != WL_CONNECTED && att<20) {
-    delay(500); Serial.print("."); att++;
-  }
-  if (WiFi.status() == WL_CONNECTED) {
-    Serial.println("\n✅ WiFi OK!");
-    Serial.println("📍 IP: " + WiFi.localIP().toString());
-  } else {
-    Serial.println("\n⚠️ AP mode");
-    WiFi.mode(WIFI_AP);
-    WiFi.softAP(AP_SSID, AP_PASSWORD);
-    Serial.println("📍 AP: " + WiFi.softAPIP().toString());
-  }
+  // WiFi - ACCESS POINT MODE (ESP32 as hotspot!)
+  Serial.println("========================================");
+  Serial.println("📶 Starting WiFi Access Point...");
+  Serial.println("========================================");
+  
+  WiFi.mode(WIFI_AP);  // Set to Access Point mode
+  WiFi.softAP(AP_SSID, AP_PASSWORD);
+  
+  // Wait for AP to start
+  delay(500);
+  
+  IPAddress IP = WiFi.softAPIP();
+  Serial.println("✅ WiFi Access Point READY!");
+  Serial.println("----------------------------------------");
+  Serial.println("📡 SSID: " + String(AP_SSID));
+  Serial.println("🔒 Password: " + String(AP_PASSWORD));
+  Serial.println("📍 IP Address: " + IP.toString());
+  Serial.println("----------------------------------------");
+  Serial.println("💡 CARA CONNECT:");
+  Serial.println("   1. Buka WiFi di laptop");
+  Serial.println("   2. Connect ke: ESP32-AirMancur");
+  Serial.println("   3. Password: monas2024");
+  Serial.println("   4. Buka browser: http://192.168.4.1");
+  Serial.println("========================================");
   
   // Web server
+  // CORS Preflight Handler (handle OPTIONS requests from browser)
+  server.on("/start1", HTTP_OPTIONS, []() {
+    server.sendHeader("Access-Control-Allow-Origin", "*");
+    server.sendHeader("Access-Control-Allow-Methods", "GET, POST, OPTIONS");
+    server.sendHeader("Access-Control-Allow-Headers", "Content-Type");
+    server.send(200);
+  });
+  server.on("/start2", HTTP_OPTIONS, []() {
+    server.sendHeader("Access-Control-Allow-Origin", "*");
+    server.sendHeader("Access-Control-Allow-Methods", "GET, POST, OPTIONS");
+    server.send(200);
+  });
+  server.on("/start3", HTTP_OPTIONS, []() {
+    server.sendHeader("Access-Control-Allow-Origin", "*");
+    server.sendHeader("Access-Control-Allow-Methods", "GET, POST, OPTIONS");
+    server.send(200);
+  });
+  server.on("/start4", HTTP_OPTIONS, []() {
+    server.sendHeader("Access-Control-Allow-Origin", "*");
+    server.sendHeader("Access-Control-Allow-Methods", "GET, POST, OPTIONS");
+    server.send(200);
+  });
+  server.on("/start5", HTTP_OPTIONS, []() {
+    server.sendHeader("Access-Control-Allow-Origin", "*");
+    server.sendHeader("Access-Control-Allow-Methods", "GET, POST, OPTIONS");
+    server.send(200);
+  });
+  server.on("/start6", HTTP_OPTIONS, []() {
+    server.sendHeader("Access-Control-Allow-Origin", "*");
+    server.sendHeader("Access-Control-Allow-Methods", "GET, POST, OPTIONS");
+    server.send(200);
+  });
+  server.on("/stop", HTTP_OPTIONS, []() {
+    server.sendHeader("Access-Control-Allow-Origin", "*");
+    server.sendHeader("Access-Control-Allow-Methods", "GET, POST, OPTIONS");
+    server.send(200);
+  });
+  
   server.on("/", handleRoot);
   server.on("/start", handleStart);      // Legacy endpoint
   server.on("/start1", handleStart1);    // MONAS Control - Show 1

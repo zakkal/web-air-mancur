@@ -106,6 +106,17 @@ Route::post('/api/mqtt/pump/control', function () {
     return response()->json(['success' => $result]);
 });
 
+// ESP32 Proxy Routes (bypass CORS by server-to-server communication)
+// Laravel acts as proxy between browser and ESP32 to avoid CORS issues
+Route::get('/api/esp32/start1', [App\Http\Controllers\Esp32ProxyController::class, 'startShow1']);
+Route::get('/api/esp32/start2', [App\Http\Controllers\Esp32ProxyController::class, 'startShow2']);
+Route::get('/api/esp32/start3', [App\Http\Controllers\Esp32ProxyController::class, 'startShow3']);
+Route::get('/api/esp32/start4', [App\Http\Controllers\Esp32ProxyController::class, 'startShow4']);
+Route::get('/api/esp32/start5', [App\Http\Controllers\Esp32ProxyController::class, 'startShow5']);
+Route::get('/api/esp32/start6', [App\Http\Controllers\Esp32ProxyController::class, 'startShow6']);
+Route::get('/api/esp32/stop', [App\Http\Controllers\Esp32ProxyController::class, 'stopShow']);
+Route::get('/api/esp32/status', [App\Http\Controllers\Esp32ProxyController::class, 'checkStatus']);
+
 Route::get('/choreography-editor', function () {
     return view('pages.choreography-editor');
 });
@@ -239,17 +250,15 @@ Route::post('/api/schedule/{id}/playing', function ($id) {
     }
 });
 
-// ESP32 API Routes
-Route::get('/api/esp32/status', function () {
-    $esp32Service = app(Esp32Service::class);
-    $isOnline = $esp32Service->isOnline();
-
-    return response()->json([
-        'online' => $isOnline,
-        'ip' => $esp32Service->getIpAddress(),
-        'checked_at' => now()->toIso8601String(),
-    ]);
-});
+// ESP32 Proxy Routes (bypass CORS by server-to-server communication)
+Route::get('/api/esp32/start1', [App\Http\Controllers\Esp32ProxyController::class, 'startShow1']);
+Route::get('/api/esp32/start2', [App\Http\Controllers\Esp32ProxyController::class, 'startShow2']);
+Route::get('/api/esp32/start3', [App\Http\Controllers\Esp32ProxyController::class, 'startShow3']);
+Route::get('/api/esp32/start4', [App\Http\Controllers\Esp32ProxyController::class, 'startShow4']);
+Route::get('/api/esp32/start5', [App\Http\Controllers\Esp32ProxyController::class, 'startShow5']);
+Route::get('/api/esp32/start6', [App\Http\Controllers\Esp32ProxyController::class, 'startShow6']);
+Route::get('/api/esp32/stop', [App\Http\Controllers\Esp32ProxyController::class, 'stopShow']);
+Route::get('/api/esp32/status', [App\Http\Controllers\Esp32ProxyController::class, 'checkStatus']);
 
 // Set Color API for Channel Configuration
 Route::post('/api/esp32/setColor', function (Illuminate\Http\Request $request) {

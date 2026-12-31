@@ -20,7 +20,7 @@ class MonasControl extends Component
     public $currentShow = 0; // 0=stopped, 1=show1, 2=show2
     
     // Audio files
-    public $audioFile = 'audio/TANAH AIRKU.m4a';
+    public $audioFile = 'audio/TANAH AIRKU.mp3';
     public $audio2File = 'audio/BUNGONG JEUMPA.mp3';
     public $audio3File = 'audio/RASA SAYANGE.mp3';
     public $audio4File = 'audio/ANGING MAMIRI.mp3';
@@ -47,7 +47,7 @@ class MonasControl extends Component
     public function mount()
     {
         // Check ESP32 IP from env or use default
-        $this->esp32Ip = env('ESP32_IP', '192.168.43.51');  // ← FIXED: User's actual IP
+        $this->esp32Ip = env('ESP32_IP', '192.168.4.1');  // ← Access Point Mode IP (FIXED)
         $this->checkConnection();
         $this->getStatus();
         
